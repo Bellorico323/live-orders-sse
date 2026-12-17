@@ -1,7 +1,6 @@
 import type { BunRequest } from "bun";
 import { z } from "zod";
 import type { OrdersService } from "@/services/orders-service";
-import { ConflictError } from "@/services/errors/order-errors";
 
 const createOrderSchema = z.object({
   title: z.string().min(1),
@@ -119,26 +118,12 @@ export class OrdersController {
       );
     }
 
-    try {
-      const order = await this.ordersService.changeStatus(
-        parsedId.data,
-        status.data.status,
-      );
+    const order = await this.ordersService.changeStatus(
+      parsedId.data,
+      status.data.status,
+    );
 
-      return Response.json(order);
-    } catch (error) {
-      if (error instanceof ConflictError) {
-        return Response.json(
-          {
-            error: "conflict_error",
-            details: error.message,
-          },
-          {
-            status: 400,
-          },
-        );
-      }
-    }
+    return Response.json(order);
   }
 
   routes() {

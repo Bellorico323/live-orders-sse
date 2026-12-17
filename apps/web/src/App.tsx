@@ -1,8 +1,13 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { Home } from "./Home"
+
+const queryClient = new QueryClient()
+
 export function App() {
 	return (
-		<div className="bg-sky-500">
-			<h1 className="text-white">Hello World</h1>
-		</div>
+		<QueryClientProvider client={queryClient}>
+			<Home />
+		</QueryClientProvider>
 	)
 }
 

@@ -11,6 +11,7 @@ import type {
   UpdateOrderInput,
   CreateOrderInput,
 } from "@/repositories/types/order";
+import type { EventsService } from "./events-service";
 
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   pending: ["shipped", "canceled"],
@@ -20,7 +21,10 @@ const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
 };
 
 export class OrdersService {
-  constructor(private ordersRepository: OrdersRepository) {}
+  constructor(
+    private ordersRepository: OrdersRepository,
+    private eventsService: EventsService,
+  ) {}
 
   list(): Promise<Order[]> {
     return this.ordersRepository.getMany();
@@ -32,11 +36,13 @@ export class OrdersService {
     return order;
   }
 
-  create(data: CreateOrderInput): Promise<OrderWithItems> {
+  async create(data: CreateOrderInput): Promise<OrderWithItems> {
     if (data.items.length === 0) {
       throw new ValidationError("O pedido precisa ter pelo menos um item");
     }
-    return this.ordersRepository.create(data);
+    const order = await this.ordersRepository.create(data);
+    this.eventsService.broadcast("order_created", order);
+    return order;
   }
 
   async update(id: string, data: UpdateOrderInput): Promise<Order> {
@@ -67,6 +73,8 @@ export class OrdersService {
         "O pedido foi alterado por outra requisição. Tente novamente.",
       );
     }
+
+    this.eventsService.broadcast("status_changed", updated);
 
     return updated;
   }
