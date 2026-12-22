@@ -3,7 +3,8 @@
 	"name": "@live-orders/api",
 	"scripts": {
 		"dev": "bun --watch run src/index.ts",
-		"migrate": "bun run src/migrate.ts"
+		"migrate": "bun run src/migrate.ts",
+		"sim": "bun run src/simulator.ts"
 	},
 	"devDependencies": {
 		"@types/bun": "^1.4.5",

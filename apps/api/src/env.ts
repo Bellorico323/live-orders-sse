@@ -2,6 +2,8 @@ import z from "zod";
 
 const envSchema = z.object({
   DATABASE_URL: z.string(),
+  SIM_ACTIVE: z.coerce.number().int().positive().default(300),
+  SIM_RATE: z.coerce.number().positive().default(5),
 });
 
 const _env = envSchema.safeParse(process.env);

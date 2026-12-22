@@ -1,6 +1,8 @@
 import { EventsController } from "./controllers/events-controller";
 import { OrdersController } from "./controllers/orders-controller";
 import { env } from "./env";
+import { PostgresEventHandler } from "./events/postgres-event-handler";
+import { OrderEventsRelay } from "./events/subscribers/order-events-relay";
 import { OrdersRepository } from "./repositories/orders-repository";
 import { AppError } from "./services/errors/order-errors";
 import { EventsService } from "./services/events-service";
@@ -9,13 +11,17 @@ import { connectDb } from "./utils/db-connection";
 
 async function main() {
   const db = await connectDb(env.DATABASE_URL);
+  const eventHandler = new PostgresEventHandler(db);
 
   const ordersRepository = new OrdersRepository(db);
   const eventsService = new EventsService();
-  const ordersService = new OrdersService(ordersRepository, eventsService);
+  const ordersService = new OrdersService(ordersRepository, eventHandler);
 
   const ordersController = new OrdersController(ordersService);
   const eventsController = new EventsController(eventsService);
+
+  const orderEventsRelay = new OrderEventsRelay(eventHandler, eventsService);
+  await orderEventsRelay.start();
 
   const server = Bun.serve({
     routes: {
@@ -36,6 +42,20 @@ async function main() {
   });
 
   console.log(`Server running at ${server.url}`);
+
+  let shuttingDown = false;
+  return async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    await server.stop(true);
+    await orderEventsRelay.stop();
+    await db.close();
+    process.exit(0);
+  };
 }
 
-main();
+const shutdown = await main();
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

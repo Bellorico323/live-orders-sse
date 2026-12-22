@@ -107,4 +107,27 @@ export class OrdersRepository {
     const items = await this.getOrderItems(id);
     return { ...toOrder(row), items };
   }
+
+  async countActive(): Promise<number> {
+    const [row] = (await this.db`
+			SELECT count(*)::int AS count
+			FROM orders
+			WHERE status NOT IN ('delivered', 'canceled')
+		`) as { count: number }[];
+
+    return row?.count ?? 0;
+  }
+
+  async getRandomActive(): Promise<Order | null> {
+    const [row] = (await this.db`
+			SELECT
+				*
+			FROM orders
+			WHERE status NOT IN ('delivered', 'canceled')
+			ORDER BY random()
+			LIMIT 1;
+		`) as OrderRow[];
+
+    return row ? toOrder(row) : null;
+  }
 }
