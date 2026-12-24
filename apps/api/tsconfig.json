@@ -1,15 +1,11 @@
 {
-	"$schema": "https://json.schemastore.org/tsconfig",
-	"extends": "@live-orders/tsconfig/bun.json",
-	"compilerOptions": {
-		"paths": {
-			"@/*": [
-				"./src/*"
-			]
-		},
-		"erasableSyntaxOnly": false
-	},
-	"include": [
-		"src"
-	]
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@live-orders/tsconfig/bun.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "erasableSyntaxOnly": false
+  },
+  "include": ["src"]
 }

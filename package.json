@@ -1,17 +1,23 @@
 {
-	"name": "live-orders",
-	"module": "index.ts",
-	"type": "module",
-	"private": true,
-	"scripts": {
-		"typecheck": "bun check",
-		"dev": "bun run --filter './apps/*' dev"
-	},
-	"peerDependencies": {
-		"typescript": "^7"
-	},
-	"workspaces": [
-		"apps/*",
-		"packages/*"
-	]
+  "name": "live-orders",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check",
+    "dev": "bun run --filter './apps/*' dev",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "@live-orders/prettier-config": "workspace:*"
+  }
 }

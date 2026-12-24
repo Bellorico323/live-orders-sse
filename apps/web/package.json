@@ -24,6 +24,7 @@
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "@live-orders/tsconfig": "workspace:*"
+    "@live-orders/tsconfig": "workspace:*",
+    "@live-orders/prettier-config": "workspace:*"
   }
 }

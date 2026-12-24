@@ -1,17 +1,18 @@
 {
-	"$schema": "https://www.schemastore.org/package.json",
-	"name": "@live-orders/api",
-	"scripts": {
-		"dev": "bun --watch run src/index.ts",
-		"migrate": "bun run src/migrate.ts",
-		"sim": "bun run src/simulator.ts"
-	},
-	"devDependencies": {
-		"@types/bun": "^1.4.5",
-		"typescript": "^7.0.2",
-		"@live-orders/tsconfig": "workspace:*"
-	},
-	"dependencies": {
-		"zod": "^4.6.7"
-	}
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "@live-orders/api",
+  "scripts": {
+    "dev": "bun --watch run src/index.ts",
+    "migrate": "bun run src/migrate.ts",
+    "sim": "bun run src/simulator.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2",
+    "@live-orders/tsconfig": "workspace:*",
+    "@live-orders/prettier-config": "workspace:*"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
 }

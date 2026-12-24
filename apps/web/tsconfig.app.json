@@ -1,9 +1,9 @@
 {
-	"extends": "@live-orders/tsconfig/react.json",
-	"compilerOptions": {
-		"paths": {
-			"@/*": ["./src/*"]
-		}
-	},
-	 "include": ["src"]
- }
+  "extends": "@live-orders/tsconfig/react.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src"]
+}
