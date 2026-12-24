@@ -7,8 +7,8 @@ export interface OrderRow {
   customer: string;
   status: OrderStatus;
   version: number;
-  created_at: Date;
-  updated_at: Date | null;
+  created_at: string;
+  updated_at: string | null;
 }
 
 export interface OrderItemRow {
@@ -27,8 +27,8 @@ export function toOrder(row: OrderRow): Order {
     customer: row.customer,
     status: row.status,
     version: row.version,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    createdAt: new Date(row.created_at),
+    updatedAt: row.updated_at ? new Date(row.updated_at) : null,
   };
 }
 

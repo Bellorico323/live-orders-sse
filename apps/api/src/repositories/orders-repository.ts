@@ -17,41 +17,43 @@ import type {
 export class OrdersRepository {
   constructor(private db: SQL) {}
 
-  async create(data: CreateOrderInput): Promise<OrderWithItems> {
-    return this.db.begin(async (tx) => {
-      const [orderRow] = (await tx`
+  async create(tx: SQL, data: CreateOrderInput): Promise<OrderWithItems> {
+    const [orderRow] = (await tx`
         INSERT INTO orders (title, description, customer)
         VALUES (${data.title}, ${data.description}, ${data.customer})
         RETURNING *
       `) as OrderRow[];
 
-      if (!orderRow) throw new Error("INSERT em orders não retornou linha");
+    if (!orderRow) throw new Error("INSERT em orders não retornou linha");
 
-      const rows = data.items.map((item) => ({
-        order_id: orderRow.id,
-        name: item.name,
-        value_in_cents: item.valueInCents,
-      }));
+    const rows = data.items.map((item) => ({
+      order_id: orderRow.id,
+      name: item.name,
+      value_in_cents: item.valueInCents,
+    }));
 
-      const itemRows = (await tx`
+    const itemRows = (await tx`
         INSERT INTO order_items ${tx(rows)}
         RETURNING *
       `) as OrderItemRow[];
 
-      return { ...toOrder(orderRow), items: itemRows.map(toOrderItem) };
-    });
+    return { ...toOrder(orderRow), items: itemRows.map(toOrderItem) };
   }
 
-  async update(id: string, data: UpdateOrderInput): Promise<Order | null> {
+  async update(
+    tx: SQL,
+    id: string,
+    data: UpdateOrderInput,
+  ): Promise<Order | null> {
     const fields = Object.fromEntries(
       Object.entries(data).filter(([, value]) => value !== undefined),
     );
 
     if (Object.keys(fields).length === 0) return null;
 
-    const [row] = (await this.db`
+    const [row] = (await tx`
       UPDATE orders
-      SET ${this.db(fields)},
+      SET ${tx(fields)},
           version = version + 1,
           updated_at = now()
       WHERE id = ${id}
@@ -62,11 +64,12 @@ export class OrdersRepository {
   }
 
   async updateStatus(
+    tx: SQL,
     id: string,
     from: OrderStatus,
     to: OrderStatus,
   ): Promise<Order | null> {
-    const [row] = (await this.db`
+    const [row] = (await tx`
     UPDATE orders
     SET status = ${to},
         version = version + 1,

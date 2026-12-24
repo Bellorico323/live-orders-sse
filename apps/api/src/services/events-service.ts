@@ -6,16 +6,32 @@ export class EventsService {
     controller: ReadableStreamDefaultController,
     event: string,
     data: unknown,
+    id?: string,
   ) {
     controller.enqueue(
-      this.encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+      this.encoder.encode(
+        `${id ? "id: " + id + "\n" : ""}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+      ),
     );
   }
 
-  public broadcast(event: string, data: unknown) {
+  public sendToClient(
+    client: ReadableStreamDefaultController,
+    event: string,
+    data: unknown,
+    id?: string,
+  ) {
+    try {
+      this.send(client, event, data, id);
+    } catch {
+      this.clients.delete(client);
+    }
+  }
+
+  public broadcast(event: string, data: unknown, id?: string) {
     for (const client of this.clients) {
       try {
-        this.send(client, event, data);
+        this.send(client, event, data, id);
       } catch {
         this.clients.delete(client);
       }
@@ -23,10 +39,10 @@ export class EventsService {
   }
 
   connect() {
-    let ctrl: ReadableStreamDefaultController;
+    let ctrl!: ReadableStreamDefaultController;
     let ping: Timer;
 
-    return new ReadableStream({
+    const stream = new ReadableStream({
       start: (controller) => {
         ctrl = controller;
         this.clients.add(controller);
@@ -40,5 +56,7 @@ export class EventsService {
         clearInterval(ping);
       },
     });
+
+    return { stream, client: ctrl };
   }
 }

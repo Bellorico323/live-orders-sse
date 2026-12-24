@@ -3,6 +3,7 @@ import { OrdersController } from "./controllers/orders-controller";
 import { env } from "./env";
 import { PostgresEventHandler } from "./events/postgres-event-handler";
 import { OrderEventsRelay } from "./events/subscribers/order-events-relay";
+import { OrderEventsRepository } from "./repositories/order-events-repository";
 import { OrdersRepository } from "./repositories/orders-repository";
 import { AppError } from "./services/errors/order-errors";
 import { EventsService } from "./services/events-service";
@@ -14,8 +15,14 @@ async function main() {
   const eventHandler = new PostgresEventHandler(db);
 
   const ordersRepository = new OrdersRepository(db);
+  const orderEventsRepository = new OrderEventsRepository(db);
   const eventsService = new EventsService();
-  const ordersService = new OrdersService(ordersRepository, eventHandler);
+  const ordersService = new OrdersService(
+    db,
+    ordersRepository,
+    orderEventsRepository,
+    eventHandler,
+  );
 
   const ordersController = new OrdersController(ordersService);
   const eventsController = new EventsController(eventsService);

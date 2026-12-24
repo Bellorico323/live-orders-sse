@@ -1,13 +1,8 @@
-import type { Order } from "@/repositories/types/order";
-
-export type OrderEventType =
-  | "order_created"
-  | "status_changed"
-  | "order_updated";
+import type { OrderEvent } from "@/repositories/types/order-event";
 
 export interface EventHandler {
-  publish(type: OrderEventType, payload: Order): Promise<void>;
+  publish(event: OrderEvent): Promise<void>;
   subscribe(
-    callback: (type: OrderEventType, payload: Order) => void,
+    callback: (event: OrderEvent) => void,
   ): Promise<() => Promise<void>>;
 }

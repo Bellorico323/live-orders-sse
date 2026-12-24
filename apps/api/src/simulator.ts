@@ -1,5 +1,6 @@
 import { env } from "./env";
 import { PostgresEventHandler } from "./events/postgres-event-handler";
+import { OrderEventsRepository } from "./repositories/order-events-repository";
 import { OrdersRepository } from "./repositories/orders-repository";
 import type { OrderStatus } from "./repositories/types/order";
 import { ConflictError } from "./services/errors/order-errors";
@@ -65,7 +66,12 @@ const isFinal = (status: OrderStatus) => TRANSITIONS[status].length === 0;
 
 const db = await connectDb(env.DATABASE_URL);
 const repository = new OrdersRepository(db);
-const service = new OrdersService(repository, new PostgresEventHandler(db));
+const service = new OrdersService(
+  db,
+  repository,
+  new OrderEventsRepository(db),
+  new PostgresEventHandler(db),
+);
 
 const stats = { created: 0, changed: 0, conflicts: 0 };
 let running = true;

@@ -5,5 +5,3 @@ export async function connectDb(url: string) {
   await db`SELECT 1`;
   return db;
 }
-
-export type Db = ReturnType<typeof connectDb>;

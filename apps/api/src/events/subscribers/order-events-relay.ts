@@ -10,8 +10,8 @@ export class OrderEventsRelay {
   ) {}
 
   async start() {
-    this.unlisten = await this.eventHandler.subscribe((type, payload) => {
-      this.eventsService.broadcast(type, payload);
+    this.unlisten = await this.eventHandler.subscribe((event) => {
+      this.eventsService.broadcast(event.type, event.order, String(event.seq));
     });
   }
 
