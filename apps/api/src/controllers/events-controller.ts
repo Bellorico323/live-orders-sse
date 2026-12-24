@@ -1,4 +1,3 @@
-import type { OrderEventsRepository } from "@/repositories/order-events-repository";
 import type { EventsService } from "@/services/events-service";
 import type { BunRequest, Server } from "bun";
 import z from "zod";
@@ -9,13 +8,10 @@ const seqSchema = z.object({
 });
 
 export class EventsController {
-  constructor(
-    private readonly eventsService: EventsService,
-    private readonly orderEventRepository: OrderEventsRepository,
-  ) {}
+  constructor(private readonly eventsService: EventsService) {}
 
-  connect(_req: BunRequest) {
-    const { stream } = this.eventsService.connect();
+  connect(_req: BunRequest, lastSeq: number | null) {
+    const stream = this.eventsService.connect({ lastSeq });
 
     return new Response(stream, {
       headers: {
@@ -48,30 +44,7 @@ export class EventsController {
 
           const lastSeq = data.lastEventId ?? data.since;
 
-          if (lastSeq === null) {
-            return this.connect(req);
-          }
-
-          const { stream, client } = this.eventsService.connect();
-
-          const orderEvents =
-            await this.orderEventRepository.listSince(lastSeq);
-
-          for (const event of orderEvents) {
-            this.eventsService.sendToClient(
-              client,
-              event.type,
-              event.order,
-              String(event.seq),
-            );
-          }
-
-          return new Response(stream, {
-            headers: {
-              "Content-Type": "text/event-stream",
-              "Cache-Control": "no-cache",
-            },
-          });
+          return this.connect(req, lastSeq);
         },
       },
     };

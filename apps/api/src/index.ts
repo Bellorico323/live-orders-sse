@@ -16,7 +16,7 @@ async function main() {
 
   const ordersRepository = new OrdersRepository(db);
   const orderEventsRepository = new OrderEventsRepository(db);
-  const eventsService = new EventsService();
+  const eventsService = new EventsService(orderEventsRepository);
   const ordersService = new OrdersService(
     db,
     ordersRepository,
