@@ -81,8 +81,8 @@ export class OrdersRepository {
     return row ? toOrder(row) : null;
   }
 
-  async getMany(): Promise<Order[]> {
-    const rows = (await this.db`
+  async getMany(tx: SQL): Promise<Order[]> {
+    const rows = (await tx`
       SELECT * FROM orders
       ORDER BY id DESC
     `) as OrderRow[];

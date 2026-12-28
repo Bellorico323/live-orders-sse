@@ -65,7 +65,7 @@ export class OrdersController {
 
   async getMany() {
     const orders = await this.ordersService.list();
-    return Response.json({ data: orders });
+    return Response.json(orders);
   }
 
   async update(req: BunRequest<"/orders/:id">) {

@@ -31,8 +31,18 @@ export class OrdersService {
     private eventHandler: EventHandler,
   ) {}
 
-  list(): Promise<Order[]> {
-    return this.ordersRepository.getMany();
+  async list(): Promise<{ data: Order[]; lastSeq: number }> {
+    const result = await this.db.begin(
+      "isolation level repeatable read",
+      async (tx) => {
+        const data = await this.ordersRepository.getMany(tx);
+        const lastSeq = await this.orderEventsRepository.lastSeq(tx);
+
+        return { data, lastSeq };
+      },
+    );
+
+    return result;
   }
 
   async getById(id: string): Promise<OrderWithItems> {

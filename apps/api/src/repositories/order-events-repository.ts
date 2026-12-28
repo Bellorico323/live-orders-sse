@@ -42,4 +42,16 @@ export class OrderEventsRepository {
 
     return orderEvents.map(toOrderEvent);
   }
+
+  async lastSeq(tx: SQL): Promise<number> {
+    const [row] = (await tx`
+			SELECT
+				COALESCE(MAX(seq), 0) as seq
+			FROM order_events
+		`) as Record<"seq", string>[];
+
+    if (!row) return 0;
+
+    return Number(row.seq);
+  }
 }
