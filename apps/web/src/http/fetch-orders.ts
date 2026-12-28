@@ -9,11 +9,16 @@ export type Order = {
   updatedAt: string | null;
 };
 
+export interface FetchOrdersResponse {
+  data: Order[];
+  lastSeq: number;
+}
+
 export async function fetchOrders() {
   const res = await fetch("/api/orders", { method: "GET" });
   if (!res.ok) throw new Error(`Falha ao carregar pedidos: ${res.status}`);
 
-  const body: { data: Order[] } = await res.json();
+  const body: FetchOrdersResponse = await res.json();
 
-  return body.data;
+  return body;
 }

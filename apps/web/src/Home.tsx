@@ -1,22 +1,22 @@
 import { queryClient } from "./App";
 import { useLiveOrders } from "./hooks/use-live-orders";
-import { fetchOrders, type Order } from "./http/fetch-orders";
+import { fetchOrders, type FetchOrdersResponse } from "./http/fetch-orders";
 
 export function Home() {
   const { data: orders = [], isLoading, isError } = useLiveOrders();
 
   async function verify() {
-    const server = await fetchOrders();
-    const local = queryClient.getQueryData<Order[]>(["orders"]) ?? [];
+    const { data: server } = await fetchOrders();
+    const local = queryClient.getQueryData<FetchOrdersResponse>(["orders"]) ?? { data: [], lastSeq: 0 } ;
 
-    const localById = new Map(local.map((o) => [o.id, o]));
+    const localById = new Map(local.data.map((o) => [o.id, o]));
     let missing = 0;
     let stale = 0;
 
     for (const order of server) {
       const mine = localById.get(order.id);
       if (!mine) missing++;
-      else if (mine.version !== order.version) stale++;
+      else if (mine.version < order.version) stale++;
     }
 
     console.log(`Missing in screen: ${missing} | outdated: ${stale}`);
