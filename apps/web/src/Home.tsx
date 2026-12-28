@@ -1,10 +1,37 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useLiveOrders } from "./hooks/use-live-orders";
+import { useLiveOrders, type ConnectionStatus } from "./hooks/use-live-orders";
 import { fetchOrders, type FetchOrdersResponse } from "./http/fetch-orders";
+
+const STATUS_UI: Record<
+  ConnectionStatus,
+  { label: string; className: string }
+> = {
+  connecting: { label: "Connecting…", className: "bg-slate-400" },
+  connected: { label: "Live", className: "bg-emerald-400" },
+  reconnecting: { label: "Reconnecting…", className: "bg-amber-400" },
+  disconnected: {
+    label: "Connection lost, retrying…",
+    className: "bg-red-500",
+  },
+};
+
+function ConnectionBadge({ status }: { status: ConnectionStatus }) {
+  const { label, className } = STATUS_UI[status];
+
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-2 text-sm text-slate-300"
+    >
+      <span className={`size-2 rounded-full ${className}`} />
+      {label}
+    </div>
+  );
+}
 
 export function Home() {
   const queryClient = useQueryClient();
-  const { data: orders = [], isLoading, isError } = useLiveOrders();
+  const { data: orders = [], isLoading, isError, status } = useLiveOrders();
 
   async function verify() {
     const { data: server } = await fetchOrders();
@@ -32,6 +59,8 @@ export function Home() {
   return (
     <main className="min-h-screen bg-slate-950 p-10">
       <div className="mx-auto w-6/12 space-y-4 rounded-lg border border-slate-700 p-6 text-slate-50">
+        <ConnectionBadge status={status} />
+
         <button
           className="w-full rounded-lg bg-slate-500 p-2 text-slate-900 hover:cursor-pointer"
           onClick={verify}

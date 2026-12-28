@@ -5,9 +5,11 @@ import {
 } from "@/http/fetch-orders";
 import { fetchOrderEvents, MAX_GAP } from "@/http/fetch-order-events";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-const MAX_RETRIES = 5;
+// Falhas seguidas até a tela trocar "reconectando" por "sem conexão". O
+// cliente nunca desiste: isso só decide quando avisar o usuário.
+const ALERT_AFTER_FAILURES = 3;
 const BASE_MS = 2000; // 2s
 const MAX_MS = 15000; // 15s
 const WATCHDOG_MS = 25000; // 25s
@@ -30,10 +32,21 @@ function upsert(orders: Order[] | undefined, order: Order): Order[] {
 
 const ORDER_EVENTS = ["order_created", "status_changed", "order_updated"];
 
-function createEventSource(lastSeq: number, onOrder: (order: Order) => void) {
+export type ConnectionStatus =
+  | "connecting" // primeira conexão
+  | "connected"
+  | "reconnecting" // caiu, tentando em silêncio
+  | "disconnected"; // várias falhas seguidas (ou sem rede), ainda tentando
+
+function createEventSource(
+  lastSeq: number,
+  onOrder: (order: Order) => void,
+  onStatus: (status: ConnectionStatus) => void,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pingWatchdog: ReturnType<typeof setTimeout> | undefined;
-  let retries = 0;
+  let failures = 0;
+  let connected = false;
   let source: EventSource;
   let stopped = false;
 
@@ -48,10 +61,45 @@ function createEventSource(lastSeq: number, onOrder: (order: Order) => void) {
     connect();
   }
 
+  // Conta uma falha (erro ou vigia estourado) e atualiza a tela.
+  function fail() {
+    connected = false;
+    failures++;
+    const alert = failures >= ALERT_AFTER_FAILURES || !navigator.onLine;
+    onStatus(alert ? "disconnected" : "reconnecting");
+  }
+
   function resetWatchdog() {
     clearTimeout(pingWatchdog);
 
-    pingWatchdog = setTimeout(restart, WATCHDOG_MS);
+    pingWatchdog = setTimeout(() => {
+      fail();
+      restart();
+    }, WATCHDOG_MS);
+  }
+
+  // Rede voltou ou aba voltou a ficar visível: reconecta já, sem esperar o
+  // backoff (que pode estar no meio de uma espera de 15s) e recomeçando dele.
+  function resume() {
+    if (stopped) return;
+    failures = 0;
+    restart();
+  }
+
+  function handleOnline() {
+    resume();
+  }
+
+  function handleOffline() {
+    // Sem rede não adianta fingir que está vivo; o backoff segue tentando.
+    connected = false;
+    onStatus("disconnected");
+  }
+
+  function handleVisibility() {
+    // Conexão saudável não precisa ser refeita; se ela estiver zumbi, o vigia
+    // resolve. Só pula a espera quando já se sabe que caiu.
+    if (document.visibilityState === "visible" && !connected) resume();
   }
 
   // Busca no log os seqs entre `after` e `before` que não chegaram pelo SSE.
@@ -109,25 +157,35 @@ function createEventSource(lastSeq: number, onOrder: (order: Order) => void) {
 
     source.onopen = () => {
       resetWatchdog();
-      retries = 0;
+      failures = 0;
+      connected = true;
+      onStatus("connected");
       console.log("SSE connected");
     };
 
     source.onerror = () => {
-      if (source.readyState === EventSource.CONNECTING) return;
+      // CONNECTING: o próprio navegador vai tentar de novo; só avisa a tela.
+      if (source.readyState === EventSource.CONNECTING) {
+        if (connected) fail();
+        return;
+      }
 
       if (source.readyState === EventSource.CLOSED) {
         clearTimeout(pingWatchdog);
         source.close();
-        if (retries >= MAX_RETRIES) return;
+        fail();
 
-        const limit = Math.min(BASE_MS * 2 ** retries, MAX_MS);
-        retries++;
+        // Nunca desiste: a espera cresce até MAX_MS e fica lá.
+        const limit = Math.min(BASE_MS * 2 ** (failures - 1), MAX_MS);
         timer = setTimeout(connect, limit / 2 + Math.random() * (limit / 2));
       }
     };
     resetWatchdog();
   }
+
+  window.addEventListener("online", handleOnline);
+  window.addEventListener("offline", handleOffline);
+  document.addEventListener("visibilitychange", handleVisibility);
 
   connect();
 
@@ -137,12 +195,16 @@ function createEventSource(lastSeq: number, onOrder: (order: Order) => void) {
       clearTimeout(pingWatchdog);
       clearTimeout(timer);
       source.close();
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibility);
     },
   };
 }
 
 export function useLiveOrders() {
   const queryClient = useQueryClient();
+  const [status, setStatus] = useState<ConnectionStatus>("connecting");
 
   const {
     data: result,
@@ -170,10 +232,10 @@ export function useLiveOrders() {
   useEffect(() => {
     if (!isSuccess) return;
 
-    const source = createEventSource(result.lastSeq, apply);
+    const source = createEventSource(result.lastSeq, apply, setStatus);
 
     return () => source.clear();
   }, [queryClient, isSuccess]);
 
-  return { data: result?.data, isLoading, isError };
+  return { data: result?.data, isLoading, isError, status };
 }
