@@ -14,6 +14,8 @@ interface StreamClient {
   buffer: BufferEvents[];
 }
 
+const PING_INTERVAL = 10000; // 10s
+
 export class EventsService {
   constructor(private readonly orderEventsRepository: OrderEventsRepository) {}
 
@@ -108,19 +110,16 @@ export class EventsService {
 
   connect({ lastSeq }: { lastSeq: number | null } = { lastSeq: null }) {
     let client!: StreamClient;
-    let ping: Timer;
 
     const stream = new ReadableStream({
       start: async (controller) => {
-        ping = setInterval(() => {
-          controller.enqueue(this.encoder.encode(": ping\n\n"));
-        }, 15000);
-
         let isReplaying = lastSeq !== null ? true : false;
 
         const streamClient: StreamClient = {
           controller,
-          ping,
+          ping: setInterval(() => {
+            this.sendToClient(streamClient, "ping", { time: new Date() });
+          }, PING_INTERVAL),
           replaying: isReplaying,
           buffer: [],
         };
