@@ -3,6 +3,7 @@ import {
   type FetchOrdersResponse,
   type Order,
 } from "@/http/fetch-orders";
+import { fetchOrderEvents, MAX_GAP } from "@/http/fetch-order-events";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -27,51 +28,84 @@ function upsert(orders: Order[] | undefined, order: Order): Order[] {
   return [order, ...list];
 }
 
-function createEventSource(
-  lastSeq: number,
-  onEvent: (e: MessageEvent) => void,
-) {
+const ORDER_EVENTS = ["order_created", "status_changed", "order_updated"];
+
+function createEventSource(lastSeq: number, onOrder: (order: Order) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pingWatchdog: ReturnType<typeof setTimeout> | undefined;
   let retries = 0;
   let source: EventSource;
+  let stopped = false;
 
   let internalLastSeq = lastSeq;
+
+  // Fecha a conexão atual (e qualquer timer pendente) e abre outra a partir
+  // de internalLastSeq. Síncrono, então nunca sobram duas conexões.
+  function restart() {
+    clearTimeout(timer);
+    clearTimeout(pingWatchdog);
+    source.close();
+    connect();
+  }
 
   function resetWatchdog() {
     clearTimeout(pingWatchdog);
 
-    pingWatchdog = setTimeout(() => {
-      source.close();
-      connect();
-    }, WATCHDOG_MS);
+    pingWatchdog = setTimeout(restart, WATCHDOG_MS);
+  }
+
+  // Busca no log os seqs entre `after` e `before` que não chegaram pelo SSE.
+  // O que não vier não existe (rollback). Se a busca falhar, recua o seq e
+  // reconecta: o replay do SSE entrega o buraco de novo.
+  async function fillGap(after: number, before: number) {
+    const missing = before - after - 1;
+
+    if (missing > MAX_GAP) {
+      console.warn(`Gap ${after}→${before} grande demais, refazendo replay`);
+      internalLastSeq = Math.min(internalLastSeq, after);
+      restart();
+      return;
+    }
+
+    try {
+      const events = await fetchOrderEvents(after, before);
+      if (stopped) return;
+
+      for (const event of events) onOrder(event.order);
+      console.warn(
+        `Gap ${after}→${before}: ${events.length} recuperado(s), ${missing - events.length} rollback(s)`,
+      );
+    } catch (error) {
+      if (stopped) return;
+
+      console.error(`Gap ${after}→${before} falhou, refazendo replay`, error);
+      internalLastSeq = Math.min(internalLastSeq, after);
+      restart();
+    }
+  }
+
+  function handleOrderEvent(e: MessageEvent) {
+    resetWatchdog();
+
+    const seq = Number(e.lastEventId);
+
+    // Pulou número: aplica este agora e busca os que faltam em paralelo.
+    // A ordem não importa para a tela, o upsert só aceita version maior.
+    if (seq > internalLastSeq + 1) void fillGap(internalLastSeq, seq);
+
+    // Atrasado (seq <= último) também é aplicado: o upsert descarta se já
+    // estiver na tela, e ele pode ser o que um fillGap com falha não trouxe.
+    internalLastSeq = Math.max(internalLastSeq, seq);
+    onOrder(JSON.parse(e.data));
   }
 
   function connect() {
     source = new EventSource(`/api/events?since=${internalLastSeq}`);
 
-    source.addEventListener("ping", () => {
-      resetWatchdog();
-    });
-
-    source.addEventListener("order_created", (e) => {
-      internalLastSeq = Number(e.lastEventId);
-      onEvent(e);
-
-      resetWatchdog();
-    });
-    source.addEventListener("status_changed", (e) => {
-      internalLastSeq = Number(e.lastEventId);
-      onEvent(e);
-
-      resetWatchdog();
-    });
-    source.addEventListener("order_updated", (e) => {
-      internalLastSeq = Number(e.lastEventId);
-      onEvent(e);
-
-      resetWatchdog();
-    });
+    source.addEventListener("ping", resetWatchdog);
+    for (const type of ORDER_EVENTS) {
+      source.addEventListener(type, handleOrderEvent);
+    }
 
     source.onopen = () => {
       resetWatchdog();
@@ -99,6 +133,7 @@ function createEventSource(
 
   return {
     clear: () => {
+      stopped = true;
       clearTimeout(pingWatchdog);
       clearTimeout(timer);
       source.close();
@@ -120,9 +155,13 @@ export function useLiveOrders() {
     staleTime: Infinity,
   });
 
-  function apply(e: MessageEvent) {
-    const order: Order = JSON.parse(e.data);
+  function apply(order: Order) {
     queryClient.setQueryData<FetchOrdersResponse>(["orders"], (prev) => {
+      // Sem a lista inicial não há base para aplicar o evento: criar uma
+      // lista só com ele deixaria a tela parcial para sempre (staleTime
+      // Infinity nunca refaz o fetch). Ignorar mantém o cache como está.
+      if (!prev) return prev;
+
       const orders = upsert(prev?.data, order);
       return { data: orders, lastSeq: prev?.lastSeq ?? 0 };
     });

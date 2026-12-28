@@ -1,13 +1,17 @@
-import { queryClient } from "./App";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLiveOrders } from "./hooks/use-live-orders";
 import { fetchOrders, type FetchOrdersResponse } from "./http/fetch-orders";
 
 export function Home() {
+  const queryClient = useQueryClient();
   const { data: orders = [], isLoading, isError } = useLiveOrders();
 
   async function verify() {
     const { data: server } = await fetchOrders();
-    const local = queryClient.getQueryData<FetchOrdersResponse>(["orders"]) ?? { data: [], lastSeq: 0 } ;
+    const local = queryClient.getQueryData<FetchOrdersResponse>(["orders"]) ?? {
+      data: [],
+      lastSeq: 0,
+    };
 
     const localById = new Map(local.data.map((o) => [o.id, o]));
     let missing = 0;

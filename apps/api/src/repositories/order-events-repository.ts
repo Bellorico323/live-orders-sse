@@ -43,6 +43,20 @@ export class OrderEventsRepository {
     return orderEvents.map(toOrderEvent);
   }
 
+  // Trecho do log estritamente entre `after` e `before`. Números que não
+  // aparecem aqui não existem no log (rollback consumiu o seq).
+  async listBetween(after: number, before: number): Promise<OrderEvent[]> {
+    const orderEvents = (await this.db`
+			SELECT
+				*
+			FROM order_events
+			WHERE seq > ${after} AND seq < ${before}
+			ORDER BY seq;
+		`) as OrderEventRow[];
+
+    return orderEvents.map(toOrderEvent);
+  }
+
   async lastSeq(tx: SQL): Promise<number> {
     const [row] = (await tx`
 			SELECT

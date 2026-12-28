@@ -19,6 +19,10 @@ const PING_INTERVAL = 10000; // 10s
 export class EventsService {
   constructor(private readonly orderEventsRepository: OrderEventsRepository) {}
 
+  listBetween(after: number, before: number): Promise<OrderEvent[]> {
+    return this.orderEventsRepository.listBetween(after, before);
+  }
+
   private clients = new Set<StreamClient>();
   private encoder = new TextEncoder();
 

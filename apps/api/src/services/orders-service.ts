@@ -1,3 +1,4 @@
+import { env } from "@/env";
 import type { OrdersRepository } from "@/repositories/orders-repository";
 import {
   ConflictError,
@@ -143,6 +144,12 @@ export class OrdersService {
   // O aviso é best-effort: a escrita já aconteceu, então uma falha aqui
   // é logada e não pode virar 500 nem rejeição sem tratamento.
   private async publish(event: OrderEvent) {
+    // Simula NOTIFY perdido: o evento está no log, mas ninguém recebe.
+    if (env.DROP_RATE > 0 && Math.random() < env.DROP_RATE) {
+      console.warn(`[chaos] NOTIFY descartado: seq ${event.seq}`);
+      return;
+    }
+
     try {
       await this.eventHandler.publish(event);
     } catch (error) {

@@ -7,6 +7,22 @@ const seqSchema = z.object({
   since: z.coerce.number().int().nonnegative().nullable(),
 });
 
+// Teto de um pedido de buraco. Buracos maiores o cliente resolve
+// reconectando o SSE (replay), não por aqui.
+export const MAX_RANGE = 1000;
+
+const rangeSchema = z
+  .object({
+    after: z.coerce.number().int().nonnegative(),
+    before: z.coerce.number().int().positive(),
+  })
+  .refine((r) => r.before > r.after, {
+    message: "before deve ser maior que after",
+  })
+  .refine((r) => r.before - r.after - 1 <= MAX_RANGE, {
+    message: `no máximo ${MAX_RANGE} eventos por pedido`,
+  });
+
 export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 
@@ -45,6 +61,31 @@ export class EventsController {
           const lastSeq = data.lastEventId ?? data.since;
 
           return this.connect(req, lastSeq);
+        },
+      },
+      // GET /events/range?after=100&before=102 → { data: OrderEvent[] }
+      "/events/range": {
+        GET: async (req: BunRequest) => {
+          const params = new URL(req.url).searchParams;
+
+          const { success, data, error } = rangeSchema.safeParse({
+            after: params.get("after"),
+            before: params.get("before"),
+          });
+
+          if (!success) {
+            return Response.json(
+              { error: "validation_error", details: z.flattenError(error) },
+              { status: 422 },
+            );
+          }
+
+          const events = await this.eventsService.listBetween(
+            data.after,
+            data.before,
+          );
+
+          return Response.json({ data: events });
         },
       },
     };
