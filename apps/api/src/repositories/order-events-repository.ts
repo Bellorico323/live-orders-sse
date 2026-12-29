@@ -57,7 +57,9 @@ export class OrderEventsRepository {
     return orderEvents.map(toOrderEvent);
   }
 
-  async lastSeq(tx: SQL): Promise<number> {
+  async lastSeq(tx?: SQL): Promise<number> {
+    if (!tx) tx = this.db;
+
     const [row] = (await tx`
 			SELECT
 				COALESCE(MAX(seq), 0) as seq

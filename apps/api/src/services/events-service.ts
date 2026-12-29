@@ -9,12 +9,12 @@ interface BufferEvents {
 
 interface StreamClient {
   controller: ReadableStreamDefaultController;
-  ping: Timer;
   replaying: boolean;
   buffer: BufferEvents[];
 }
 
 const PING_INTERVAL = 10000; // 10s
+const LAST_SEQ_TIMEOUT = 2000; // 2s
 
 export class EventsService {
   constructor(private readonly orderEventsRepository: OrderEventsRepository) {}
@@ -25,6 +25,7 @@ export class EventsService {
 
   private clients = new Set<StreamClient>();
   private encoder = new TextEncoder();
+  private pingTimer: Timer | undefined = undefined;
 
   private send(
     client: StreamClient,
@@ -121,9 +122,6 @@ export class EventsService {
 
         const streamClient: StreamClient = {
           controller,
-          ping: setInterval(() => {
-            this.sendToClient(streamClient, "ping", { time: new Date() });
-          }, PING_INTERVAL),
           replaying: isReplaying,
           buffer: [],
         };
@@ -144,7 +142,41 @@ export class EventsService {
   }
 
   disconnect(client: StreamClient) {
-    clearInterval(client.ping);
     this.clients.delete(client);
+  }
+
+  start() {
+    this.pingTimer = setInterval(() => this.ping(), PING_INTERVAL);
+  }
+
+  stop() {
+    clearInterval(this.pingTimer);
+  }
+
+  private async ping() {
+    const lastSeq = await this.readLastSeq();
+
+    for (const client of this.clients) {
+      this.sendToClient(client, "ping", {
+        time: new Date(),
+        lastSeq: client.replaying ? null : lastSeq,
+      });
+    }
+  }
+
+  private async readLastSeq(): Promise<number | null> {
+    const timeout = Bun.sleep(LAST_SEQ_TIMEOUT).then(() => {
+      throw new Error(`sem resposta em ${LAST_SEQ_TIMEOUT}ms`);
+    });
+
+    try {
+      return await Promise.race([
+        this.orderEventsRepository.lastSeq(),
+        timeout,
+      ]);
+    } catch (error) {
+      console.error("Falha ao ler o último seq para o ping:", error);
+      return null;
+    }
   }
 }

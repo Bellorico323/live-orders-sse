@@ -29,6 +29,7 @@ async function main() {
 
   const orderEventsRelay = new OrderEventsRelay(eventHandler, eventsService);
   await orderEventsRelay.start();
+  await eventsService.start();
 
   const server = Bun.serve({
     routes: {
@@ -57,6 +58,7 @@ async function main() {
 
     await server.stop(true);
     await orderEventsRelay.stop();
+    await eventsService.stop();
     await db.close();
     process.exit(0);
   };
