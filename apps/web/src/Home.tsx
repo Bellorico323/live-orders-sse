@@ -1,6 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLiveOrders, type ConnectionStatus } from "./hooks/use-live-orders";
-import { fetchOrders, type FetchOrdersResponse } from "./http/fetch-orders";
+import {
+  fetchOrders,
+  type FetchOrdersResponse,
+  type Order,
+} from "./http/fetch-orders";
+import { memo } from "react";
 
 const STATUS_UI: Record<
   ConnectionStatus,
@@ -28,6 +33,17 @@ function ConnectionBadge({ status }: { status: ConnectionStatus }) {
     </div>
   );
 }
+
+const OrderRow = memo(function OrderRow({ order }: { order: Order }) {
+  return (
+    <tr className="border-b border-slate-800 p-4 last:border-none hover:bg-slate-800">
+      <td className="px-4 py-1.5 text-center">{order.title}</td>
+      <td className="px-4 py-1.5 text-center">{order.description}</td>
+      <td className="px-4 py-1.5 text-center">{order.customer}</td>
+      <td className="px-4 py-1.5 text-center">{order.status}</td>
+    </tr>
+  );
+});
 
 export function Home() {
   const queryClient = useQueryClient();
@@ -79,15 +95,7 @@ export function Home() {
           </thead>
           <tbody>
             {orders.map((order) => (
-              <tr
-                className="border-b border-slate-800 p-4 last:border-none hover:bg-slate-800"
-                key={order.id}
-              >
-                <td className="px-4 py-1.5 text-center">{order.title}</td>
-                <td className="px-4 py-1.5 text-center">{order.description}</td>
-                <td className="px-4 py-1.5 text-center">{order.customer}</td>
-                <td className="px-4 py-1.5 text-center">{order.status}</td>
-              </tr>
+              <OrderRow key={order.id} order={order} />
             ))}
           </tbody>
         </table>
