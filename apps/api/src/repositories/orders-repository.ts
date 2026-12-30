@@ -7,6 +7,7 @@ import {
 import type { SQL } from "bun";
 import type {
   CreateOrderInput,
+  FinishedTotals,
   Order,
   OrderItem,
   OrderStatus,
@@ -81,13 +82,26 @@ export class OrdersRepository {
     return row ? toOrder(row) : null;
   }
 
-  async getMany(tx: SQL): Promise<Order[]> {
+  async getActive(tx: SQL): Promise<Order[]> {
     const rows = (await tx`
       SELECT * FROM orders
+      WHERE status NOT IN ('delivered', 'canceled')
       ORDER BY id DESC
     `) as OrderRow[];
 
     return rows.map(toOrder);
+  }
+
+  async countFinished(tx: SQL): Promise<FinishedTotals> {
+    const [row] = (await tx`
+      SELECT
+        count(*) FILTER (WHERE status = 'delivered')::int AS delivered,
+        count(*) FILTER (WHERE status = 'canceled')::int AS canceled
+      FROM orders
+      WHERE status IN ('delivered', 'canceled')
+    `) as FinishedTotals[];
+
+    return row ?? { delivered: 0, canceled: 0 };
   }
 
   async getOrderItems(orderId: string): Promise<OrderItem[]> {

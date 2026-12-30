@@ -1,105 +1,130 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useLiveOrders, type ConnectionStatus } from "./hooks/use-live-orders";
+import { useMemo, useState } from "react";
+import { ConnectionBadge } from "./components/connection-badge";
+import { ORDER_STATUS } from "./components/order-status";
+import { OrdersTable } from "./components/orders-table";
+import { useLiveOrders } from "./hooks/use-live-orders";
 import {
   fetchOrders,
   type FetchOrdersResponse,
   type Order,
 } from "./http/fetch-orders";
-import { memo } from "react";
+import { compareWithServer, type OrdersState } from "./lib/orders-state";
 
-const STATUS_UI: Record<
-  ConnectionStatus,
-  { label: string; className: string }
-> = {
-  connecting: { label: "Connecting…", className: "bg-slate-400" },
-  connected: { label: "Live", className: "bg-emerald-400" },
-  reconnecting: { label: "Reconnecting…", className: "bg-amber-400" },
-  disconnected: {
-    label: "Connection lost, retrying…",
-    className: "bg-red-500",
-  },
-};
+const STATUSES = Object.keys(ORDER_STATUS) as Order["status"][];
 
-function ConnectionBadge({ status }: { status: ConnectionStatus }) {
-  const { label, className } = STATUS_UI[status];
+function StatusCounts({
+  orders,
+  finished,
+}: {
+  orders: Order[];
+  finished: FetchOrdersResponse["finished"];
+}) {
+  const counts = useMemo(() => {
+    const result = { pending: 0, shipped: 0, ...finished };
+    for (const { status } of orders) {
+      if (status === "pending" || status === "shipped") result[status]++;
+    }
+    return result;
+  }, [orders, finished]);
 
   return (
-    <div
-      role="status"
-      className="flex items-center gap-2 text-sm text-slate-300"
-    >
-      <span className={`size-2 rounded-full ${className}`} />
-      {label}
+    <dl className="flex flex-wrap gap-x-8 gap-y-2 px-4 pb-4">
+      {STATUSES.map((status) => (
+        <div key={status} className="flex items-center gap-2">
+          <span className={`size-2 rounded-full ${ORDER_STATUS[status].dot}`} />
+          <dt className="text-muted">{ORDER_STATUS[status].label}</dt>
+          <dd className="font-semibold tabular-nums">
+            {counts[status].toLocaleString("en")}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function VerifyButton() {
+  const queryClient = useQueryClient();
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState("");
+
+  async function verify() {
+    setChecking(true);
+
+    try {
+      const server = await fetchOrders();
+      const state = queryClient.getQueryData<OrdersState>(["orders"]);
+      if (!state) return;
+
+      const { missing, outdated } = compareWithServer(state, server);
+      setResult(
+        missing + outdated === 0
+          ? "Matches the server"
+          : `${missing} missing, ${outdated} outdated`,
+      );
+    } catch {
+      setResult("Couldn't reach the server. Try again.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-4">
+      <span role="status" className="text-muted">
+        {result}
+      </span>
+      <button
+        className="cursor-pointer rounded-md border border-line bg-panel px-4 py-1.5 font-medium hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shipped disabled:cursor-default disabled:opacity-60"
+        onClick={verify}
+        disabled={checking}
+      >
+        Verify
+      </button>
     </div>
   );
 }
 
-const OrderRow = memo(function OrderRow({ order }: { order: Order }) {
+function Message({ children }: { children: string }) {
   return (
-    <tr className="border-b border-slate-800 p-4 last:border-none hover:bg-slate-800">
-      <td className="px-4 py-1.5 text-center">{order.title}</td>
-      <td className="px-4 py-1.5 text-center">{order.description}</td>
-      <td className="px-4 py-1.5 text-center">{order.customer}</td>
-      <td className="px-4 py-1.5 text-center">{order.status}</td>
-    </tr>
+    <main className="grid h-dvh place-items-center p-6 text-lg">
+      <p>{children}</p>
+    </main>
   );
-});
+}
 
 export function Home() {
-  const queryClient = useQueryClient();
-  const { data: orders = [], isLoading, isError, status } = useLiveOrders();
+  const { orders, finished, isLoading, isError, status } = useLiveOrders();
 
-  async function verify() {
-    const { data: server } = await fetchOrders();
-    const local = queryClient.getQueryData<FetchOrdersResponse>(["orders"]) ?? {
-      data: [],
-      lastSeq: 0,
-    };
-
-    const localById = new Map(local.data.map((o) => [o.id, o]));
-    let missing = 0;
-    let stale = 0;
-
-    for (const order of server) {
-      const mine = localById.get(order.id);
-      if (!mine) missing++;
-      else if (mine.version < order.version) stale++;
-    }
-
-    console.log(`Missing in screen: ${missing} | outdated: ${stale}`);
+  if (isLoading) return <Message>Loading orders…</Message>;
+  if (isError || !orders || !finished) {
+    return (
+      <Message>
+        Couldn't load the orders. Check that the API is running, then reload the
+        page.
+      </Message>
+    );
   }
 
-  if (isLoading) return <p>Loading...</p>;
-  if (isError) return <p>Failed to load orders</p>;
-
   return (
-    <main className="min-h-screen bg-slate-950 p-10">
-      <div className="mx-auto w-6/12 space-y-4 rounded-lg border border-slate-700 p-6 text-slate-50">
+    <main className="mx-auto flex h-dvh max-w-6xl flex-col sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 pt-6 pb-4">
+        <h1 className="text-3xl font-semibold">Active orders</h1>
         <ConnectionBadge status={status} />
+        <div className="ml-auto">
+          <VerifyButton />
+        </div>
+      </header>
 
-        <button
-          className="w-full rounded-lg bg-slate-500 p-2 text-slate-900 hover:cursor-pointer"
-          onClick={verify}
-        >
-          Verify
-        </button>
+      <StatusCounts orders={orders} finished={finished} />
 
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-slate-700">
-              <th className="px-4 py-2">Order</th>
-              <th className="px-4 py-2">Description</th>
-              <th className="px-4 py-2">Customer</th>
-              <th className="px-4 py-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((order) => (
-              <OrderRow key={order.id} order={order} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {orders.length === 0 ? (
+        <p className="border-t border-line p-4 text-muted">
+          No active orders. New ones appear here as they arrive.
+        </p>
+      ) : (
+        <OrdersTable orders={orders} />
+      )}
     </main>
   );
 }

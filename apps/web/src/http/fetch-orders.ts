@@ -10,7 +10,8 @@ export type Order = {
 };
 
 export interface FetchOrdersResponse {
-  data: Order[];
+  data: Order[]; // só os ativos
+  finished: { delivered: number; canceled: number };
   lastSeq: number;
 }
 

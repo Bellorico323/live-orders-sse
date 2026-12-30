@@ -15,6 +15,7 @@ interface StreamClient {
 
 const PING_INTERVAL = 10000; // 10s
 const LAST_SEQ_TIMEOUT = 2000; // 2s
+export const MAX_REPLAY = 5000;
 
 export class EventsService {
   constructor(private readonly orderEventsRepository: OrderEventsRepository) {}
@@ -72,18 +73,22 @@ export class EventsService {
     let remainingEvents: OrderEvent[];
 
     try {
-      remainingEvents = await this.orderEventsRepository.listSince(lastSeq);
+      // Um a mais, só para saber se passou do limite.
+      remainingEvents = await this.orderEventsRepository.listSince(
+        lastSeq,
+        MAX_REPLAY + 1,
+      );
     } catch (error) {
       console.error(`Falha no replay a partir do seq ${lastSeq}:`, error);
-      this.disconnect(client);
-
       // Encerrar o stream faz o EventSource reconectar com o mesmo cursor.
-      try {
-        client.controller.close();
-      } catch {
-        // O cliente já saiu durante a leitura: o stream já está fechado.
-      }
+      this.close(client);
+      return;
+    }
 
+    // Atrasado demais: sai mais barato o cliente buscar a lista de novo.
+    if (remainingEvents.length > MAX_REPLAY) {
+      this.sendToClient(client, "resync", {});
+      this.close(client);
       return;
     }
 
@@ -143,6 +148,16 @@ export class EventsService {
 
   disconnect(client: StreamClient) {
     this.clients.delete(client);
+  }
+
+  private close(client: StreamClient) {
+    this.disconnect(client);
+
+    try {
+      client.controller.close();
+    } catch {
+      // O cliente já saiu: o stream já está fechado.
+    }
   }
 
   start() {

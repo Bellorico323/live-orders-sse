@@ -1,6 +1,7 @@
 {
   "extends": "@live-orders/tsconfig/react.json",
   "compilerOptions": {
+    "types": ["vite/client", "bun"],
     "paths": {
       "@/*": ["./src/*"]
     }

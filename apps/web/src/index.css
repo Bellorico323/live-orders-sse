@@ -1,1 +1,33 @@
 @import "tailwindcss";
+@import "@fontsource/barlow/latin-400.css";
+@import "@fontsource/barlow/latin-500.css";
+@import "@fontsource/barlow/latin-600.css";
+
+@theme {
+  --font-sans: "Barlow", system-ui, sans-serif;
+
+  --color-ground: #14262e;
+  --color-panel: #1b323c;
+  --color-line: #2f4a55;
+  --color-ink: #ecf3f4;
+  --color-muted: #a3bac1;
+
+  --color-pending: #f0bd5b;
+  --color-shipped: #7cc0f4;
+  --color-delivered: #7fd1a4;
+  --color-canceled: #f09a92;
+
+  --animate-changed: changed 1.6s ease-out;
+
+  @keyframes changed {
+    from {
+      background-color: color-mix(in srgb, var(--color-ink) 22%, transparent);
+    }
+  }
+}
+
+body {
+  background-color: var(--color-ground);
+  color: var(--color-ink);
+  color-scheme: dark;
+}

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, jest, spyOn, test } from "bun:test";
 import type { OrderEventsRepository } from "@/repositories/order-events-repository";
 import type { OrderEvent } from "@/repositories/types/order-event";
-import { EventsService } from "./events-service";
+import { EventsService, MAX_REPLAY } from "./events-service";
 
 function orderEvent(seq: number): OrderEvent {
   return {
@@ -148,6 +148,33 @@ describe("replay", () => {
     expect(client.ended).toBe(true);
     expect(client.ids()).toEqual([]);
     expect(consoleError).toHaveBeenCalledTimes(1);
+  });
+
+  test("replay no limite é enviado inteiro", async () => {
+    const { service, log } = setup();
+    const client = listen(service.connect({ lastSeq: 0 }));
+
+    log.resolve(
+      Array.from({ length: MAX_REPLAY }, (_, i) => orderEvent(i + 1)),
+    );
+    await Bun.sleep(100);
+
+    expect(client.ids()).toHaveLength(MAX_REPLAY);
+    expect(client.ended).toBe(false);
+  });
+
+  test("replay acima do limite pede resync e encerra", async () => {
+    const { service, log } = setup();
+    const client = listen(service.connect({ lastSeq: 0 }));
+
+    log.resolve(
+      Array.from({ length: MAX_REPLAY + 1 }, (_, i) => orderEvent(i + 1)),
+    );
+    await flush();
+
+    expect(client.text).toBe("event: resync\ndata: {}\n\n");
+    expect(client.ended).toBe(true);
+    expect(service["clients"].size).toBe(0);
   });
 
   test("cliente que sai durante a leitura é removido", async () => {

@@ -11,6 +11,7 @@ import type {
   Order,
   UpdateOrderInput,
   CreateOrderInput,
+  OrdersSnapshot,
 } from "@/repositories/types/order";
 import type { EventHandler } from "../events/contracts/EventHandler";
 import type { OrderEvent } from "@/repositories/types/order-event";
@@ -32,14 +33,15 @@ export class OrdersService {
     private eventHandler: EventHandler,
   ) {}
 
-  async list(): Promise<{ data: Order[]; lastSeq: number }> {
+  async list(): Promise<OrdersSnapshot> {
     const result = await this.db.begin(
       "isolation level repeatable read",
       async (tx) => {
-        const data = await this.ordersRepository.getMany(tx);
+        const data = await this.ordersRepository.getActive(tx);
+        const finished = await this.ordersRepository.countFinished(tx);
         const lastSeq = await this.orderEventsRepository.lastSeq(tx);
 
-        return { data, lastSeq };
+        return { data, finished, lastSeq };
       },
     );
 

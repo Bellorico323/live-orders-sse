@@ -35,3 +35,16 @@ export interface UpdateOrderInput {
   description?: string;
   customer?: string;
 }
+
+export interface FinishedTotals {
+  delivered: number;
+  canceled: number;
+}
+
+// Tudo lido no mesmo instante: os eventos com seq > lastSeq ainda não estão
+// nem em data nem em finished.
+export interface OrdersSnapshot {
+  data: Order[];
+  finished: FinishedTotals;
+  lastSeq: number;
+}

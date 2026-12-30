@@ -31,13 +31,14 @@ export class OrderEventsRepository {
     return toOrderEvent(row);
   }
 
-  async listSince(seq: number): Promise<OrderEvent[]> {
+  async listSince(seq: number, limit: number): Promise<OrderEvent[]> {
     const orderEvents = (await this.db`
 			SELECT
 				*
 			FROM order_events
 			WHERE seq > ${seq}
-			ORDER BY seq;
+			ORDER BY seq
+			LIMIT ${limit};
 		`) as OrderEventRow[];
 
     return orderEvents.map(toOrderEvent);
