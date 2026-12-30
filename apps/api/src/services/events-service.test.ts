@@ -82,6 +82,14 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test("ao conectar, envia algo na hora para o navegador abrir o stream", async () => {
+  const { service } = setup();
+  const client = listen(service.connect({ lastSeq: null }));
+  await flush();
+
+  expect(client.text).toBe(": ok\n\n");
+});
+
 describe("replay", () => {
   test("sem cursor, o cliente entra direto ao vivo", async () => {
     const { service, publish } = setup();
@@ -172,7 +180,7 @@ describe("replay", () => {
     );
     await flush();
 
-    expect(client.text).toBe("event: resync\ndata: {}\n\n");
+    expect(client.text).toBe(": ok\n\nevent: resync\ndata: {}\n\n");
     expect(client.ended).toBe(true);
     expect(service["clients"].size).toBe(0);
   });

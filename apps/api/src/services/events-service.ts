@@ -134,6 +134,8 @@ export class EventsService {
         this.clients.add(streamClient);
         client = streamClient;
 
+        controller.enqueue(this.encoder.encode(": ok\n\n"));
+
         if (lastSeq !== null && lastSeq !== undefined) {
           await this.finishBuffer(client, lastSeq);
         }
